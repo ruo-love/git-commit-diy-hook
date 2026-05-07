@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCommitTimeSuffix, transformCommitMessage } from '../src/core/transform.js';
+import {
+  buildCommitTimeSuffix,
+  transformCommitMessage,
+} from '../src/core/transform.js';
 
 describe('transformCommitMessage', () => {
   it('adds the suffix to the first non-empty non-comment line', () => {
@@ -38,5 +41,26 @@ describe('transformCommitMessage', () => {
     expect(result).toBe(
       `chore: sync${buildCommitTimeSuffix('2026-05-07 10:20:30')}\r\n\r\nbody\r\n`,
     );
+  });
+
+  it('supports a custom template', () => {
+    const result = transformCommitMessage(
+      'feat: init\n',
+      '2026-05-07 10:20:30',
+      ' <🚀 ${time}>',
+    );
+
+    expect(result).toBe('feat: init <🚀 2026-05-07 10:20:30>\n');
+  });
+
+  it('replaces a previous suffix when switching templates', () => {
+    const result = transformCommitMessage(
+      'feat: init <🐥 2026-05-07 10:00:00>\n',
+      '2026-05-07 10:20:30',
+      ' 【🚀 ${time}】',
+      [' <🐥 ${time}>', ' 【🚀 ${time}】'],
+    );
+
+    expect(result).toBe('feat: init 【🚀 2026-05-07 10:20:30】\n');
   });
 });

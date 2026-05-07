@@ -9,6 +9,9 @@ import {
   isEmailAllowed,
   loadGitCommitDiyHookConfig,
   parseGitCommitDiyHookConfig,
+  resolveGitCommitDiyHookRuntime,
+  resolveKnownTemplates,
+  resolveTemplateForEmail,
   shouldRunForCurrentUser,
 } from '../src/config.js';
 
@@ -22,10 +25,18 @@ describe('parseGitCommitDiyHookConfig', () => {
       parseGitCommitDiyHookConfig({
         gitCommitDiyHook: {
           allowedEmails: [' User@Example.com ', 'foo@bar.com'],
+          defaultTemplate: ' <🐥 ${time}>',
+          formatByEmail: {
+            ' Rocket@Example.com ': ' <🚀 ${time}>',
+          },
         },
       }),
     ).toEqual({
       allowedEmails: ['user@example.com', 'foo@bar.com'],
+      defaultTemplate: ' <🐥 ${time}>',
+      formatByEmail: {
+        'rocket@example.com': ' <🚀 ${time}>',
+      },
     });
   });
 
@@ -54,6 +65,28 @@ describe('isEmailAllowed', () => {
   });
 });
 
+describe('resolveTemplateForEmail and resolveKnownTemplates', () => {
+  it('uses a user template when configured and falls back to the default template', () => {
+    const config = {
+      defaultTemplate: ' <🐥 ${time}>',
+      formatByEmail: {
+        'rocket@example.com': ' <🚀 ${time}>',
+      },
+    };
+
+    expect(resolveTemplateForEmail(config, 'rocket@example.com')).toBe(
+      ' <🚀 ${time}>',
+    );
+    expect(resolveTemplateForEmail(config, 'other@example.com')).toBe(
+      ' <🐥 ${time}>',
+    );
+    expect(resolveKnownTemplates(config)).toEqual([
+      ' <🐥 ${time}>',
+      ' <🚀 ${time}>',
+    ]);
+  });
+});
+
 describe('loadGitCommitDiyHookConfig and shouldRunForCurrentUser', () => {
   it('reads the root package.json config and matches the current git email', () => {
     const repoDir = mkdtempSync(join(tmpdir(), 'git-commit-diy-hook-config-'));
@@ -69,6 +102,10 @@ describe('loadGitCommitDiyHookConfig and shouldRunForCurrentUser', () => {
           name: 'fixture',
           gitCommitDiyHook: {
             allowedEmails: ['allowed@example.com'],
+            defaultTemplate: ' <🐥 ${time}>',
+            formatByEmail: {
+              'allowed@example.com': ' <🚀 ${time}>',
+            },
           },
         },
         null,
@@ -79,8 +116,18 @@ describe('loadGitCommitDiyHookConfig and shouldRunForCurrentUser', () => {
 
     expect(loadGitCommitDiyHookConfig(repoDir)).toEqual({
       allowedEmails: ['allowed@example.com'],
+      defaultTemplate: ' <🐥 ${time}>',
+      formatByEmail: {
+        'allowed@example.com': ' <🚀 ${time}>',
+      },
     });
     expect(shouldRunForCurrentUser(repoDir)).toBe(true);
+    expect(resolveGitCommitDiyHookRuntime(repoDir)).toEqual({
+      enabled: true,
+      currentEmail: 'allowed@example.com',
+      template: ' <🚀 ${time}>',
+      knownTemplates: [' <🐥 ${time}>', ' <🚀 ${time}>'],
+    });
   });
 
   it('skips when the current git email is not in the whitelist', () => {

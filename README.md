@@ -57,33 +57,51 @@ Configure the whitelist in the consuming repository `package.json`:
 ```json
 {
   "gitCommitDiyHook": {
-    "allowedEmails": ["alice@example.com", "bob@example.com"]
+    "allowedEmails": ["user-a@example.com", "user-b@example.com", "user-c@example.com", "user-d@example.com"],
+    "defaultTemplate": " <🐥 ${time}>",
+    "formatByEmail": {
+      "user-b@example.com": " <🚀 ${time}>",
+      "user-c@example.com": " <🚀 ${time}>",
+      "user-d@example.com": " 【🚀 ${time}】"
+    }
   }
 }
 ```
 
 - If `gitCommitDiyHook.allowedEmails` is **not configured**, the hook is enabled for all users.
 - If `gitCommitDiyHook.allowedEmails` is configured, only matching `git config user.email` values will trigger the timestamp suffix.
+- `defaultTemplate` defaults to ` <🐥 ${time}>`.
+- `formatByEmail` lets you override the template per email; users without a personal template fall back to `defaultTemplate`.
+- `${time}` is the built-in variable and resolves to `YYYY-MM-DD HH:MM:SS`.
 - Email matching is case-insensitive and trims surrounding spaces.
 
 ## API
 
 ```ts
 import {
+  DEFAULT_TIME_TEMPLATE,
   formatTimestamp,
+  resolveGitCommitDiyHookRuntime,
   shouldRunForCurrentUser,
   transformCommitMessage,
 } from 'git-commit-diy-hook';
 
 const timestamp = formatTimestamp(new Date());
 if (shouldRunForCurrentUser()) {
-  const nextMessage = transformCommitMessage('feat: demo\n', timestamp);
+  const runtime = resolveGitCommitDiyHookRuntime();
+  const nextMessage = transformCommitMessage(
+    'feat: demo\n',
+    timestamp,
+    runtime.template ?? DEFAULT_TIME_TEMPLATE,
+    runtime.knownTemplates,
+  );
 }
 ```
 
 ## Behavior
 
 - Only the first non-empty, non-comment line is modified.
-- The suffix format is fixed to `<🐥 YYYY-MM-DD HH:MM:SS>`.
-- If the same format already exists at the end of the title, it is replaced.
+- The default suffix format is ` <🐥 ${time}>`.
+- You can override the suffix template per email with `formatByEmail`.
+- If a known template already exists at the end of the title, it is replaced instead of duplicated.
 - Body text and `#` comment lines are preserved.

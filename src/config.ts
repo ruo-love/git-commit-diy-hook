@@ -77,22 +77,25 @@ export function parseGitCommitDiyHookConfig(
     }
   }
 
-  return {
-    allowedEmails:
-      rawAllowedEmails === undefined
-        ? undefined
-        : rawAllowedEmails.map((item) => normalizeEmail(item)),
-    defaultTemplate: rawDefaultTemplate,
-    formatByEmail:
-      rawFormatByEmail === undefined
-        ? undefined
-        : Object.fromEntries(
-            Object.entries(rawFormatByEmail).map(([email, template]) => [
-              normalizeEmail(email),
-              template,
-            ]),
-          ),
-  };
+  const config: GitCommitDiyHookConfig = {};
+
+  if (rawAllowedEmails !== undefined) {
+    config.allowedEmails = rawAllowedEmails.map((item) => normalizeEmail(item));
+  }
+
+  if (rawDefaultTemplate !== undefined) {
+    config.defaultTemplate = rawDefaultTemplate;
+  }
+
+  if (rawFormatByEmail !== undefined) {
+    config.formatByEmail = Object.fromEntries(
+      Object.entries(rawFormatByEmail as Record<string, string>).map(
+        ([email, template]) => [normalizeEmail(email), template],
+      ),
+    );
+  }
+
+  return config;
 }
 
 export function loadGitCommitDiyHookConfig(
